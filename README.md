@@ -11,21 +11,34 @@ ranked by annualized MPPM (gamma = 10) over two 12-hour UTC splits.
 
 ## Strategy
 
-MPPM at gamma = 10 punishes variance hard and punishes a losing split
-convexly, so Harborlight trades like a lighthouse keeper, not a gambler:
+Rescue revision for split 2. The first version's 9% gross cap could not
+reach the paid zone (top 25 needs roughly +2.5% of equity in a split;
+leaders run near full equity), and it left only 6 window fills against a
+hard gate of 10. This version sizes for the board while keeping rails:
 
-- **Small steady positions** — about 2–3.5% of equity per symbol
-  (BTC-USD, ETH-USD, SOL-USD), 9% gross cap, long-only, no leverage.
-- **Fee-aware momentum entries** — EMA12 above EMA36, 30-minute thrust that
-  clears the round-trip fee hurdle without chasing a blowoff, RSI inside a
-  sane band, and a volatility ceiling. Orderly dips inside a rising slow
-  trend are bought at half size.
-- **Asymmetric exits** — take profit +0.90%, stop loss −0.55%, a trailing
-  stop that arms at +0.60%, a 4-hour time stop, and a trend-break exit.
-- **Split discipline** — the book goes flat around the UTC midnight split
-  and 40 minutes before the deadline, so one split's gain is not handed
-  back as the next split's variance.
-- **Drawdown guard** — new sizes halve at −0.5% equity and stop at −1.0%.
+- **Paid-zone sizing, staged** — gross cap 92% of equity, 45% per symbol
+  (BTC-USD, ETH-USD, SOL-USD), long-only, no leverage. Positions are
+  built in ~$3,000 tranches toward a signal-strength target; every setup
+  starts modest (about 7–20%) and only expands to full size after price
+  confirms +0.3% versus the average entry. Tranches pyramid winners only
+  — never average down — at most one per symbol every 5 minutes.
+- **Selective fee-aware entries** — momentum (EMA12 above EMA36, thrust
+  clearing the fee hurdle, no blowoff chase), dip-reversal (deep pullback,
+  washed-out RSI, fast average turning up, price lifting off the low; no
+  stabilisation, no entry) and early recovery. Weak setups are skipped:
+  in chop they only bleed fees.
+- **Asymmetric exits** — stop loss −0.55% on the average entry, half
+  trimmed at +1.4% with the rest trailing (arms +0.8%, 0.4% gap),
+  breakeven lock, 3-hour time stop, trend-break exit, sliced exits, and
+  the book flat 40 minutes before the deadline.
+- **Drawdown brake** — sizes shrink in steps as equity falls below the
+  bot-start equity; directional entries stop at −0.8%.
+- **Gate insurance** — validity needs window fills ≥ 10 and ≥ 80% of
+  accepted orders tagged `mf1.<commit8>.<n>`. The bot counts both from
+  the tape every tick, paces tagged orders through the session, and in
+  the last 90 minutes chases any shortfall with the same staged
+  tranches/exit slices until fills ≥ 14 and the tagged ratio ≥ 85%,
+  still going flat by the deadline lock-in.
 
 ## Layout
 
@@ -38,8 +51,9 @@ convexly, so Harborlight trades like a lighthouse keeper, not a gambler:
   atomic state file, position adoption on startup, order counter resumed
   from the tape, pid lock, every race order tagged `mf1.<commit8>.<n>`.
 - `test_strategy.py` — stdlib unit tests (`python3 -m unittest`).
-- `backtest.py` — mechanics check on public 1-minute candles with a
-  10 bps per-side fee assumption.
+- `backtest.py` — portfolio backtest on the race window's public
+  1-minute candles with a 10 bps per-side fee assumption
+  (`--split2` starts from the live split-2 gate state).
 
 ## Running the live bot
 
